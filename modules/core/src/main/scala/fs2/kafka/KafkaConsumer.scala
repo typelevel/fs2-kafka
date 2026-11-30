@@ -181,7 +181,6 @@ object KafkaConsumer {
             resultS
               .mergeHaltBoth(waitOnPollFiber)
               .mergeHaltBoth(Stream.eval(waitOnGlobalStop).drain)
-              .interruptWhen(interruptConsumption)
         } yield result
 
       override def partitionsMapStream
