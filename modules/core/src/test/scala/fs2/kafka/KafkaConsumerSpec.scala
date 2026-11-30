@@ -1356,6 +1356,45 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
         } yield succeed).unsafeRunSync()
       }
     }
+
+    it("should emit manually assigned partitions once") {
+      withTopic { topic =>
+        createTopic(topic, partitions = 3)
+
+        val assignments =
+          KafkaConsumer
+            .stream(consumerSettings[IO])
+            .evalTap(_.assign(topic))
+            .flatMap(_.partitionsMapStream)
+            .map(_.keySet)
+            .interruptAfter(3.seconds)
+            .compile
+            .toList
+            .unsafeRunSync()
+
+        assignments shouldBe List((0 until 3).map(new TopicPartition(topic, _)).toSet)
+      }
+    }
+
+    it("should emit partitions assigned before consuming started once") {
+      withTopic { topic =>
+        createTopic(topic, partitions = 3)
+
+        val assignments =
+          KafkaConsumer
+            .stream(consumerSettings[IO].withGroupId(s"assigned-${UUID.randomUUID()}"))
+            .subscribeTo(topic)
+            .evalTap(_.assignmentStream.filter(_.nonEmpty).head.compile.drain)
+            .flatMap(_.partitionsMapStream)
+            .map(_.keySet)
+            .interruptAfter(3.seconds)
+            .compile
+            .toList
+            .unsafeRunSync()
+
+        assignments shouldBe List((0 until 3).map(new TopicPartition(topic, _)).toSet)
+      }
+    }
   }
 
   describe("KafkaConsumer#assignmentStream") {
