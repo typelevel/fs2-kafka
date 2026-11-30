@@ -135,12 +135,16 @@ object KafkaConsumer {
     F: Async[F]
   ): Resource[F, Fiber[F, Throwable, Unit]] =
     Resource.make {
-      F.race(
-        runConsumerActor(requests, polls, actor),
-        runPollScheduler(polls, pollInterval)
-      ).void
-        .guarantee(terminated.complete(()).void)
-        .start
+      for {
+        fiber <- F
+          .race(
+            runConsumerActor(requests, polls, actor),
+            runPollScheduler(polls, pollInterval)
+          )
+          .void
+          .start
+        _ <- (fiber.join >> terminated.complete(())).start
+      } yield fiber
     }(_.cancel.start.void)
 
   private def createKafkaConsumer[F[_], K, V](
