@@ -128,12 +128,12 @@ final private[kafka] class KafkaConsumerActor[F[_], K, V](
     */
   def consume(): Stream[F, Map[Set[TopicPartition], Stream[F, Chunk[CommittableConsumerRecord[F, K, V]]]]] =
     for {
-      _ <-
-        Stream.eval(
-          state.get.map(_.subscribed).ifM(().pure[F], NotSubscribedException().raiseError[F, Unit])
-        )
-      _ <- Stream.eval(state.update(_.withStreaming()))
-      assignments0 = Stream.eval(state.get.map(_.partitionGroupState)).filter(_.nonEmpty)
+      initialAssignment <- Stream.eval(state.evalModify { s =>
+        if (s.subscribed)
+          assignment.tryTakeN(None).as(s.withStreaming() -> s.partitionGroupState)
+        else NotSubscribedException().raiseError[F, (State[F, K, V], GroupsState)]
+      })
+      assignments0 = Stream.emit(initialAssignment).filter(_.nonEmpty)
       assignmentUpdates = Stream.fromQueueNoneTerminated(assignment)
       assignment <- (assignments0 ++ assignmentUpdates).map { assignment =>
         assignment.map { case (k, state) =>
