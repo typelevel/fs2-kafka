@@ -939,6 +939,10 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
       testRealignmentWithInFlightRecords(secondConsumerJoins = false)(_.groupedPartitionsMapStream)
     }
 
+    it("should process records of an assigned partition in one stream in order") {
+      testAssignedPartitionsProcessedInOrder(identity)(_.groupedPartitionsMapStream)
+    }
+
     it("should close all old streams on rebalance") {
       withTopic { topic =>
         val numPartitions = 3
@@ -1232,6 +1236,12 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
 
     it("#1562 should not lose records when partition groups are merged on rebalance") {
       testRealignmentWithInFlightRecords(secondConsumerJoins = false)(
+        _.partitionsMapStream.map(_.map { case (partition, stream) => Set(partition) -> stream })
+      )
+    }
+
+    it("should process records of an assigned partition in one stream in order") {
+      testAssignedPartitionsProcessedInOrder(_.withMaxParallelism(1))(
         _.partitionsMapStream.map(_.map { case (partition, stream) => Set(partition) -> stream })
       )
     }
@@ -1937,6 +1947,52 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
         }
 
       consumed.unsafeRunSync().size shouldBe produced.size
+    }
+
+  private def testAssignedPartitionsProcessedInOrder(
+    settings: ConsumerSettings[IO, String, String] => ConsumerSettings[IO, String, String]
+  )(
+    streams: KafkaConsumer.KafkaConsumerGrouped[IO, String, String] => Stream[
+      IO,
+      Map[Set[TopicPartition], ConsumerStream]
+    ]
+  ): Assertion =
+    withTopic { topic =>
+      createTopic(topic, partitions = 2)
+      val produced = (0 until 2000).map(n => s"key-$n" -> s"value->$n")
+      produced.grouped(500).foreach(sendRecords(topic, _))
+
+      val consumed =
+        for {
+          consumed <- SignallingRef[IO, Vector[(Long, TopicPartition, Long)]](Vector.empty)
+          _ <- KafkaConsumer
+            .stream(settings(consumerSettings[IO].withGroupId(s"ordering-${UUID.randomUUID()}")))
+            .evalTap(_.assign(topic))
+            .flatMap(streams)
+            .zipWithIndex
+            .flatMap { case (assignment, index) =>
+              Stream
+                .iterable(assignment.values)
+                .map(_.evalMap { committable =>
+                  val record = (index, committable.offset.topicPartition, committable.record.offset)
+                  consumed.update(_ :+ record) >> IO.sleep(100.micros)
+                })
+            }
+            .parJoinUnbounded
+            .interruptWhen(consumed.map(_.size >= produced.size))
+            .interruptAfter(30.seconds)
+            .compile
+            .drain
+          consumed <- consumed.get
+        } yield consumed
+
+      val records = consumed.unsafeRunSync()
+      records.size shouldBe produced.size
+      records.groupBy { case (_, partition, _) => partition }.values.foreach { records =>
+        records.map { case (stream, _, _) => stream }.distinct should have size 1
+        records.map { case (_, _, offset) => offset } shouldBe sorted
+      }
+      succeed
     }
 
   def buildRecordFor(topic: String, partition: Int, key: String) =

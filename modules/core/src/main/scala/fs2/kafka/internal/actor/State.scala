@@ -42,9 +42,13 @@ private[kafka] object State {
   * Each stream holds a permit of the `groupSemaphore` while running. Revoking the group acquires all
   * permits, which waits for running streams to finish, and stops new streams from starting. Records
   * which have not been processed by then can be carried over to new partition groups.
+  *
+  * Only one stream at a time dequeues records from the `queue`, holding the single permit of the
+  * `dequeueSemaphore`, so that records of a partition are never processed by concurrent streams.
   */
 final private[kafka] case class PartitionGroupState[F[_], K, V](
   groupSemaphore: Semaphore[F],
+  dequeueSemaphore: Semaphore[F],
   interrupt: Deferred[F, Either[Throwable, Unit]],
   queue: Queue[F, Chunk[CommittableConsumerRecord[F, K, V]]],
   inFlight: Ref[F, Vector[Chunk[CommittableConsumerRecord[F, K, V]]]],
@@ -93,7 +97,7 @@ final private[kafka] case class PartitionGroupState[F[_], K, V](
         }
 
       queues.map { case (partition, partitionQueue) =>
-        partition -> withPermit {
+        partition -> withPermit(groupSemaphore) {
           Stream
             .fromQueueUnterminated(partitionQueue)
             .flatMap(chunk => Stream.chunk(chunk) ++ Stream.exec(acknowledge(chunk)))
@@ -119,7 +123,9 @@ final private[kafka] case class PartitionGroupState[F[_], K, V](
     } yield dequeued.toList ++ queued ++ spillover
 
   private def dequeue(implicit F: Async[F]): Stream[F, Chunk[CommittableConsumerRecord[F, K, V]]] =
-    withPermit(Stream.repeatEval(lease).flatMap(Stream.emits(_))).interruptWhen(interrupt)
+    withPermit(groupSemaphore) {
+      withPermit(dequeueSemaphore)(Stream.repeatEval(lease).flatMap(Stream.emits(_)))
+    }.interruptWhen(interrupt)
 
   /**
     * Dequeues all queued chunks, waiting for at least one, and keeps them
@@ -143,8 +149,10 @@ final private[kafka] case class PartitionGroupState[F[_], K, V](
       if (index >= 0) chunks.patch(index, Nil, 1) else chunks
     }
 
-  private def withPermit[A](stream: Stream[F, A])(implicit F: Async[F]): Stream[F, A] =
-    Stream.resource(groupSemaphore.tryPermit).flatMap { hasPermit =>
+  private def withPermit[A](semaphore: Semaphore[F])(stream: Stream[F, A])(implicit
+    F: Async[F]
+  ): Stream[F, A] =
+    Stream.resource(semaphore.tryPermit).flatMap { hasPermit =>
       if (hasPermit) stream else Stream.empty
     }
 
@@ -160,10 +168,11 @@ private[kafka] object PartitionGroupState {
   def create[F[_], K, V](queueSize: Int)(implicit F: Async[F]): F[PartitionGroupState[F, K, V]] =
     for {
       groupSemaphore <- Semaphore[F](StreamPermits)
+      dequeueSemaphore <- Semaphore[F](1)
       interrupt <- Deferred[F, Either[Throwable, Unit]]
       queue <- Queue.bounded[F, Chunk[CommittableConsumerRecord[F, K, V]]](queueSize)
       inFlight <- Ref.of[F, Vector[Chunk[CommittableConsumerRecord[F, K, V]]]](Vector.empty)
-    } yield PartitionGroupState(groupSemaphore, interrupt, queue, inFlight, Nil)
+    } yield PartitionGroupState(groupSemaphore, dequeueSemaphore, interrupt, queue, inFlight, Nil)
 
 }
 
