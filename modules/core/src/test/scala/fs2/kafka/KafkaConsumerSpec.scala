@@ -1907,6 +1907,7 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
     withTopic { topic =>
       createTopic(topic, partitions = 4)
       val produced = (0 until 4000).map(n => s"key-$n" -> s"value->$n")
+      val (initial, remaining) = produced.splitAt(4)
 
       val settings =
         consumerSettings[IO]
@@ -1973,8 +1974,11 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
             consumer2 <-
               if (secondConsumerJoins) IO.none
               else (startConsumer2 <* awaitUntil(assigned1)(_.size == 2)).map(_.some)
-            _ <- IO(sendRecords(topic, produced))
+            _ <- IO(sendRecords(initial.zipWithIndex.map { case ((key, _), partition) =>
+              buildRecordFor(topic, partition, key)
+            }))
             _ <- awaitReceiving(assigned1, receiving1)
+            _ <- IO(sendRecords(topic, remaining))
             _ <- consumer2 match {
               case None => startConsumer2
               case Some(consumer2) => consumer2.cancel >> awaitUntil(assigned1)(_.size == 4)
