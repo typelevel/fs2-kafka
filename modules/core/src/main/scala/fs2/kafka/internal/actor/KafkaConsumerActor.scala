@@ -39,7 +39,8 @@ import scala.util.matching.Regex
   *
   * Its goal is to stream records for a topic(s) as fast as possible while keeping parallelism
   * bounded: partitions are bundled into at most `maxParallel` groups (see
-  * [[PartitionGroupingCalculator]]), and each group is drained by its own stream.
+  * [[PartitionGroupingCalculator]]), and each group is drained by its own stream, or by one stream
+  * per partition.
   *
   * ==Consumption flow==
   *
@@ -49,12 +50,12 @@ import scala.util.matching.Regex
   * assignment.
   *
   * Once the user starts consuming, scheduled `Poll` requests drive everything. On each poll we
-  * first apply backpressure: partitions whose group queue is backed up (has spillover) are paused,
-  * and the rest are resumed. Then `KafkaConsumer#poll` is called. If we got here via `subscribe`,
-  * that poll is what fires the rebalance listeners, so the internal state ends up with the queues
-  * it needs; if we got here via `assign`, the state was already in place. Fetched records are
-  * handed to the queue of their owning group, and whatever does not fit is parked in that group's
-  * spillover list to be retried on the next poll.
+  * first apply backpressure: partitions whose records do not fit in their group are paused (see
+  * [[PartitionGroupState]]), and the rest are resumed. Then `KafkaConsumer#poll` is called. If we
+  * got here via `subscribe`, that poll is what fires the rebalance listeners, so the internal state
+  * ends up with the queues it needs; if we got here via `assign`, the state was already in place.
+  * Fetched records are handed to the queue of their partition in the owning group, and whatever
+  * does not fit is parked in the spillover of the partition to be retried on the next poll.
   *
   * ==Rebalance flow==
   *
@@ -220,13 +221,13 @@ final private[kafka] class KafkaConsumerActor[F[_], K, V](
     *   4. From drained records, keeps only chunks whose partition is still in `targetAssignment`,
     *      groups them by `TopicPartition`, and carries them into newly created groups.
     *   5. For each partition set in `groupGoal` that is not already in `state`, creates a new
-    *      [[PartitionGroupState]] and enqueues carried-over chunks into its queue; chunks that do
-    *      not fit remain in `spillover`.
+    *      [[PartitionGroupState]] and enqueues carried-over chunks into the queues of their
+    *      partitions; chunks that do not fit remain in `spillover`.
     *   6. Publishes `newState` to the `assignment` queue so [[consume]] can expose the updated
     *      streams.
     *
-    * When several revoked groups contribute records to the same new group, that group's `spillover`
-    * list may temporarily hold more than one chunk until the queue accepts them.
+    * When more chunks are carried over into a new group than fit in its queues, the `spillover` of
+    * the group may temporarily hold more than one chunk until the queues accept them.
     */
   private def alignPartitionState(
     targetAssignment: Set[TopicPartition],
@@ -260,12 +261,10 @@ final private[kafka] class KafkaConsumerActor[F[_], K, V](
         needsAdding = groupGoal.diff(currentAssignment)
         newPartitions <- needsAdding.toList
           .traverse { group =>
-            for {
-              groupState <- PartitionGroupState.create[F, K, V](maxPrefetch)
-              carryOver =
-                group.toList.foldMap(tp => spilloverMap.get(tp).toList.flatten)
-              spillover <- groupState.queue.tryOfferN(carryOver.map(_.toList).map(Chunk.from))
-            } yield group -> groupState.setSpillover(spillover)
+            PartitionGroupState
+              .create[F, K, V](group, maxPrefetch)
+              .flatMap(_.enqueue(group.toList.foldMap(tp => spilloverMap.get(tp).toList.flatten)))
+              .tupleLeft(group)
           }
         newState = newPartitions.toMap ++ toKeep
         _ <- newPartitions.toMap.some
@@ -312,11 +311,7 @@ final private[kafka] class KafkaConsumerActor[F[_], K, V](
   ): F[GroupsState] = {
     groupsState.toList
       .parTraverse { case (set, groupState) =>
-        val toEnqueue = set.toList.flatMap(records.get(_).toList)
-        groupState.queue
-          .tryOfferN(groupState.spillover ++ toEnqueue)
-          .map(groupState.setSpillover)
-          .tupleLeft(set)
+        groupState.enqueue(set.toList.flatMap(records.get(_).toList)).tupleLeft(set)
       }
       .map(_.toMap)
   }
@@ -410,12 +405,11 @@ final private[kafka] class KafkaConsumerActor[F[_], K, V](
       .flatMap {
         case state if state.subscribed && state.streaming =>
           for {
-            partition <-
-              state.partitionGroupState.partition { case (_, s) => s.spillover.isEmpty }.pure[F]
+            paused <- state.partitionGroupState.values.toList.foldMapM(_.paused)
             batch <- withConsumer.blocking { consumer =>
               val assigned = consumer.assignment().asScala.toSet
-              val toResume = partition._1.keys.flatten.filter(assigned.contains)
-              val toPause = partition._2.keys.flatten.filter(assigned.contains)
+              val (toPause, toResume) =
+                state.assignedPartitions.filter(assigned.contains).partition(paused.contains)
               if (toPause.nonEmpty) consumer.pause(toPause.toList.asJava)
               if (toResume.nonEmpty) consumer.resume(toResume.toList.asJava)
               consumer.poll(pollTimeout)

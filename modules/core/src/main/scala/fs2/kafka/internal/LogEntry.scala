@@ -98,7 +98,7 @@ private[kafka] object LogEntry {
       if (partitionState.nonEmpty) {
         val withSpillover = partitionState.view
           .filter(_._2.spillover.nonEmpty)
-          .map(kv => kv._1 -> kv._2.spillover.flatMap(_.toList))
+          .map(kv => kv._1 -> kv._2.spillover.values.toList.flatten.flatMap(_.toList))
           .toMap
 
         message += s", dropped record queues [${partitionState.keys.mkString(", ")}]"
