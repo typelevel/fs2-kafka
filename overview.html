@@ -172,6 +172,7 @@
     <li class="level1 active nav-leaf"><a href="#">Overview</a></li>
     <li class="level1 nav-leaf"><a href="quick-example.html">Quick Example</a></li>
     <li class="level1 nav-leaf"><a href="consumers.html">Consumers</a></li>
+    <li class="level1 nav-leaf"><a href="share-consumers.html">Share Consumers</a></li>
     <li class="level1 nav-leaf"><a href="producers.html">Producers</a></li>
     <li class="level1 nav-leaf"><a href="transactions.html">Transactions</a></li>
     <li class="level1 nav-leaf"><a href="admin.html">Admin</a></li>
@@ -217,6 +218,8 @@
         <p>For changes between versions, please refer to the <a href="https://github.com/typelevel/fs2-kafka/releases">release notes</a>.</p>
         <p>For Scala 2.12, enable partial unification by adding the following line to <code>build.sbt</code>.</p>
         <pre class="keep-together pdf epub"><code class="nohighlight"><span class="identifier">scalacOptions</span><span> += </span><span class="string-literal">&quot;-Ypartial-unification&quot;</span></code></pre>
+        <p>For <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka">share groups</a> (KIP-932), add the experimental <a href="share-consumers.html">share consumers</a> module.</p>
+        <pre class="keep-together pdf epub"><code class="nohighlight"><span class="identifier">libraryDependencies</span><span> += </span><span class="string-literal">&quot;org.typelevel&quot;</span><span> %% </span><span class="string-literal">&quot;fs2-kafka-share&quot;</span><span> % </span><span class="string-literal">&quot;4.2.1&quot;</span></code></pre>
         
         <h3 id="external-modules" class="section"><a class="anchor-link left" href="#external-modules"><i class="icofont-laika link">&#xef71;</i></a>External Modules</h3>
         <p>Following is an incomplete list of modules maintained in separate repositories.</p>
@@ -237,7 +240,7 @@
         <p>To use the latest snapshot release, add the following lines to your <code>build.sbt</code> file.</p>
         <pre class="keep-together pdf epub"><code class="nohighlight"><span class="identifier">resolvers</span><span> += </span><span class="type-name">Resolver</span><span>.</span><span class="identifier">sonatypeCentralSnapshots</span><span>
 
-</span><span class="identifier">libraryDependencies</span><span> += </span><span class="string-literal">&quot;org.typelevel&quot;</span><span> %% </span><span class="string-literal">&quot;fs2-kafka&quot;</span><span> % </span><span class="string-literal">&quot;4.3-074bbe0-SNAPSHOT&quot;</span></code></pre>
+</span><span class="identifier">libraryDependencies</span><span> += </span><span class="string-literal">&quot;org.typelevel&quot;</span><span> %% </span><span class="string-literal">&quot;fs2-kafka&quot;</span><span> % </span><span class="string-literal">&quot;4.3-82632eb-SNAPSHOT&quot;</span></code></pre>
         
         <h2 id="dependencies" class="section"><a class="anchor-link left" href="#dependencies"><i class="icofont-laika link">&#xef71;</i></a>Dependencies</h2>
         <p>Refer to the table below for dependencies and version support across modules.</p>
