@@ -161,16 +161,11 @@ object KafkaConsumer {
 
       override def groupedPartitionsMapStream
         : Stream[F, Map[Set[TopicPartition], Stream[F, CommittableConsumerRecord[F, K, V]]]] =
-        consumeAssignments { (partitions, group) =>
-          Map(partitions -> group.records).pure[F]
-        }
+        consumeAssignments((partitions, group) => Map(partitions -> group.records))
 
       override def partitionsMapStream
         : Stream[F, Map[TopicPartition, Stream[F, CommittableConsumerRecord[F, K, V]]]] =
-        consumeAssignments { (partitions, group) =>
-          if (partitions.size == 1) Map(partitions.head -> group.records).pure[F]
-          else group.partitionRecords(partitions)
-        }
+        consumeAssignments((_, group) => group.partitionRecords)
 
       /**
         * Emits record streams for partition groups as they are assigned, where the streams for a
@@ -180,7 +175,7 @@ object KafkaConsumer {
         recordStreams: (
           Set[TopicPartition],
           PartitionGroupState[F, K, V]
-        ) => F[Map[A, Stream[F, CommittableConsumerRecord[F, K, V]]]]
+        ) => Map[A, Stream[F, CommittableConsumerRecord[F, K, V]]]
       ): Stream[F, Map[A, Stream[F, CommittableConsumerRecord[F, K, V]]]] =
         for {
           interruptConsumption <- Stream.eval(SignallingRef[F].of(false))
@@ -197,12 +192,11 @@ object KafkaConsumer {
             .drain
           resultS = actor
             .consume()
-            .evalMap(assignment =>
+            .map(assignment =>
               assignment.toList
-                .flatTraverse { case (partitions, group) =>
-                  recordStreams(partitions, group).map(_.toList)
-                }
-                .map(_.map { case (k, v) => k -> v.interruptWhen(interruptConsumption) }.toMap)
+                .flatMap { case (partitions, group) => recordStreams(partitions, group).toList }
+                .map { case (k, v) => k -> v.interruptWhen(interruptConsumption) }
+                .toMap
             )
           result <-
             resultS

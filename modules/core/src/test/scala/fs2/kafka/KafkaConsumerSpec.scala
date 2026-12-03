@@ -7,6 +7,7 @@
 package fs2.kafka
 
 import cats.data.NonEmptySet
+import cats.effect.Deferred
 import cats.effect.Fiber
 import cats.effect.IO
 import cats.effect.OutcomeIO
@@ -1238,6 +1239,45 @@ final class KafkaConsumerSpec extends BaseKafkaSpec {
       testRealignmentWithInFlightRecords(secondConsumerJoins = false)(
         _.partitionsMapStream.map(_.map { case (partition, stream) => Set(partition) -> stream })
       )
+    }
+
+    it("should not block a partition when another partition of the group is not processed") {
+      withTopic { topic =>
+        createTopic(topic, partitions = 2)
+        val unprocessed = (0 until 3000).map(n => buildRecordFor(topic, 0, s"unprocessed-$n"))
+        val processed = (0 until 1000).map(n => buildRecordFor(topic, 1, s"processed-$n"))
+        sendRecords(unprocessed)
+
+        val consumed =
+          for {
+            stalled <- Deferred[IO, Unit]
+            consumed <- SignallingRef[IO, Set[String]](Set.empty)
+            _ <- KafkaConsumer
+              .stream(
+                consumerSettings[IO]
+                  .withGroupId(s"blocking-${UUID.randomUUID()}")
+                  .withMaxParallelism(1)
+              )
+              .evalTap(_.assign(topic))
+              .flatMap(_.partitionsMapStream)
+              .flatMap(Stream.iterable(_))
+              .map { case (partition, stream) =>
+                if (partition.partition == 0)
+                  stream.evalMap(_ => stalled.complete(()) >> IO.never[Unit])
+                else
+                  stream.evalMap(committable => consumed.update(_ + committable.record.key))
+              }
+              .parJoinUnbounded
+              .concurrently(Stream.eval(stalled.get >> IO(sendRecords(processed))))
+              .interruptWhen(consumed.map(_.size == processed.size))
+              .compile
+              .drain
+              .timeoutTo(30.seconds, IO.unit)
+            consumed <- consumed.get
+          } yield consumed
+
+        consumed.unsafeRunSync().size shouldBe processed.size
+      }
     }
 
     it("should process records of an assigned partition in one stream in order") {
