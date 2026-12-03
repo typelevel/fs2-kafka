@@ -61,9 +61,10 @@ libraryDependencies += "@ORGANIZATION@" %% "@CORE_MODULE_NAME@" % "@SNAPSHOT_VER
 
 Refer to the table below for dependencies and version support across modules.
 
-| Module               | Dependencies                                                                                                                  | Scala                             |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `@CORE_MODULE_NAME@` | [FS2 @FS2_VERSION@](https://github.com/typelevel/fs2), [Apache Kafka Client @KAFKA_VERSION@](https://github.com/apache/kafka) | Scala @CORE_CROSS_SCALA_VERSIONS@ |
+| Module                                      | Dependencies                                                                                                                  | Scala                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `@CORE_MODULE_NAME@`                        | [FS2 @FS2_VERSION@](https://github.com/typelevel/fs2), [Apache Kafka Client @KAFKA_VERSION@](https://github.com/apache/kafka) | Scala @CORE_CROSS_SCALA_VERSIONS@  |
+| [`@SHARE_MODULE_NAME@`](share-consumers.md) | `@CORE_MODULE_NAME@`                                                                                                          | Scala @SHARE_CROSS_SCALA_VERSIONS@ |
 
 ## Adopters
 

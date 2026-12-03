@@ -149,6 +149,7 @@ lazy val docs = project
         "MAJOR_VERSION" -> majorVersion(version.value),
         "ORGANIZATION" -> (ThisBuild / organization).value,
         "SCALA_DOCS_VERSION" -> scalaVersionOf(scalaVersion.value),
+        "SHARE_CROSS_SCALA_VERSIONS" -> crossScalaVersionsOf(share).value,
         "SHARE_MODULE_NAME" -> (share / moduleName).value,
         "SCALA_PUBLISH_VERSIONS" -> crossScalaVersionsOf(core).value
       ),
