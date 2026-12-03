@@ -269,24 +269,6 @@ With `batch_optimized`, a poll can return up to one broker record batch more tha
 
 Larger polls can improve throughput when processing is fast and uniform. But a slow record then holds back more records, and more renewals are needed.
 
-## Several Consumers
-
-One consumer processes one poll at a time, so a slow record delays the next poll. To avoid that, we can run several consumers in the same share group. Each has its own Java consumer and its own loop.
-
-```scala mdoc:silent
-val parallelProgram: IO[Unit] =
-  KafkaShareConsumers.resource(settings, consumers = 4).use { consumers =>
-    consumers.subscribeTo("jobs") *>
-      consumers.consume { records =>
-        records.parTraverseN(8)(processOrRelease).void
-      }
-  }
-```
-
-`consume` runs on every consumer until `stopConsuming`. If one consumer fails, the others are canceled, their records are released, and the error is raised.
-
-If `client.id` is set and there are several consumers, each gets its index as a suffix, starting from 0: `client.id-0`, `client.id-1`, and so on. `metrics` returns the metrics of each consumer by its client id.
-
 ## Stopping and Shutdown
 
 - `stopConsuming` lets the current poll finish and sends the last acknowledgements with a final commit. Then `consume` returns. If the broker rejects these acknowledgements, `consume` fails with the broker's error. If the broker does not answer within the commit timeout, it fails with a `ShareCommitTimeoutException`. Stopping is final: to consume again, create a new consumer.
