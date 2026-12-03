@@ -49,7 +49,7 @@ import scala.concurrent.duration.*
   * past the max processing time with the failure acknowledgement.
   *
   * @note
-  *   this API is experimental, as are Kafka's share groups.
+  *   this API is experimental.
   */
 sealed abstract class KafkaShareConsumer[F[_], K, V] extends KafkaShareSubscription[F] with KafkaMetrics[F] {
 

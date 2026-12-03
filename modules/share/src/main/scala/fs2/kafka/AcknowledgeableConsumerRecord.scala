@@ -31,7 +31,7 @@ import cats.~>
   * [[KafkaShareConsumer.autoConsume]].
   *
   * @note
-  *   this API is experimental, as are Kafka's share groups.
+  *   this API is experimental.
   */
 sealed abstract class AcknowledgeableConsumerRecord[F[_], +K, +V] { self =>
 

@@ -30,7 +30,7 @@ import scala.concurrent.duration.*
   * [[ShareConsumerSettings]] instance. Use `ShareConsumerSettings#apply` to create a new instance.
   *
   * @note
-  *   this API is experimental, as are Kafka's share groups.
+  *   this API is experimental.
   */
 sealed abstract class ShareConsumerSettings[F[_], K, V] {
 
