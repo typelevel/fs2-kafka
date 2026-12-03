@@ -24,7 +24,7 @@ inThisBuild(
     semanticdbEnabled := true,
     semanticdbVersion := scalafixSemanticdb.revision,
     startYear := Some(2018),
-    tlBaseVersion := "4.2",
+    tlBaseVersion := "4.3",
     tlSiteKeepFiles := false,
     mimaBinaryIssueFilters ++= {
       import com.typesafe.tools.mima.core.*
@@ -99,7 +99,7 @@ lazy val share = project
     headerSettings,
     testSettings,
     Test / javaOptions += s"-Dfs2.kafka.test.image=apache/kafka:$kafkaVersion",
-    tlVersionIntroduced := List("2.12", "2.13", "3").map(_ -> "4.2.1").toMap
+    tlVersionIntroduced := List("2.12", "2.13", "3").map(_ -> "4.3.0").toMap
   )
 
 lazy val docs = project
