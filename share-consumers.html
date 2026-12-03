@@ -189,7 +189,7 @@
   <p class="header"><a href="#">Share Consumers</a></p>
 
   <ul class="nav-list">
-    <li class="level1 nav-leaf"><a href="#prerequisites">Prerequisites</a></li>
+    <li class="level1 nav-leaf"><a href="#prerequisites">Prerequisites¯</a></li>
     <li class="level1 nav-leaf"><a href="#when-to-use-share-consumers">When to Use Share Consumers</a></li>
     <li class="level1 nav-leaf"><a href="#settings">Settings</a></li>
     <li class="level1 nav-leaf"><a href="#consuming">Consuming</a></li>
@@ -211,18 +211,24 @@
 
         <h1 id="share-consumers" class="title">Share Consumers</h1>
         <p>Kafka 4.x adds share groups (<a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka">KIP-932</a>): records of a topic are handed out in a competing consumers style, like a queue, instead of by partition. Each acquired record is locked for a limited time, and the consumer decides its fate: accept, release (deliver again), reject, or renew the lock.</p>
-        <p>Share consumers are built on the <a href="https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaShareConsumer.html">Java share consumer</a>.</p>
-        <blockquote><strong>Experimental.</strong> The module targets Kafka&#39;s share groups, introduced by KIP-932.</blockquote>
+        <p>Share consumers are built on the Java <a href="https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaShareConsumer.html"><code>KafkaShareConsumer</code></a> client.</p>
+        <div class="callout info">
+          <i class="icofont-laika info">&#xef4e;</i>
+          <p><strong>Experimental.</strong> The module targets Kafka&#39;s share groups, introduced by KIP-932.</p>
+        </div>
         <p>Share consumers are in a separate module.</p>
         <pre class="keep-together pdf epub"><code class="nohighlight"><span class="identifier">libraryDependencies</span><span> += </span><span class="string-literal">&quot;org.typelevel&quot;</span><span> %% </span><span class="string-literal">&quot;fs2-kafka-share&quot;</span><span> % </span><span class="string-literal">&quot;4.2.1&quot;</span></code></pre>
         
-        <h2 id="prerequisites" class="section"><a class="anchor-link left" href="#prerequisites"><i class="icofont-laika link">&#xef71;</i></a>Prerequisites</h2>
+        <h2 id="prerequisites" class="section"><a class="anchor-link left" href="#prerequisites"><i class="icofont-laika link">&#xef71;</i></a>Prerequisites¯</h2>
         <ul>
           <li>
-            <p><strong>Share groups have to be enabled on the brokers.</strong> The <code>share.version</code> feature turns them on, and it may be off on a new cluster: <code>kafka-features.sh --bootstrap-server &lt;broker&gt; upgrade --feature share.version=1</code>. Renewing locks also needs a broker with <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-1222%3A+Acquisition+lock+timeout+renewal+for+share+consumers">KIP-1222</a>.</p>
+            <p><strong>Share groups have to be enabled on the brokers.</strong> The <code>share.version</code> feature turns them on, and it may be off on a new cluster.</p>
+            <pre><code>kafka-features.sh --bootstrap-server &lt;broker&gt; upgrade --feature share.version=1</code></pre>
+            <p>Renewing locks also needs a broker with <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-1222%3A+Acquisition+lock+timeout+renewal+for+share+consumers">KIP-1222</a>.</p>
           </li>
           <li>
-            <p><strong>A new share group starts at the latest offset.</strong> To read a topic from the beginning, set <code>share.auto.offset.reset</code> to <code>earliest</code> for the group: <code>kafka-configs.sh --bootstrap-server &lt;broker&gt; --alter --entity-type groups --entity-name share-workers --add-config share.auto.offset.reset=earliest</code>.</p>
+            <p><strong>A new share group starts at the latest offset.</strong> To read a topic from the beginning, set <code>share.auto.offset.reset</code> to <code>earliest</code> for the group.</p>
+            <pre><code>kafka-configs.sh --bootstrap-server &lt;broker&gt; --alter --entity-type groups --entity-name share-workers --add-config share.auto.offset.reset=earliest</code></pre>
           </li>
         </ul>
         <p>The following imports are assumed throughout this page.</p>
