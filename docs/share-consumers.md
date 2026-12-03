@@ -2,9 +2,11 @@
 
 Kafka 4.x adds share groups ([KIP-932](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka)): records of a topic are handed out in a competing consumers style, like a queue, instead of by partition. Each acquired record is locked for a limited time, and the consumer decides its fate: accept, release (deliver again), reject, or renew the lock.
 
-Share consumers are built on the [Java share consumer][java-share-consumer].
+Share consumers are built on the Java [`KafkaShareConsumer`][java-share-consumer] client.
 
-> **Experimental.** The module targets Kafka's share groups, introduced by KIP-932.
+@:callout(info)
+**Experimental.** The module targets Kafka's share groups, introduced by KIP-932.
+@:@
 
 Share consumers are in a separate module.
 
@@ -12,11 +14,21 @@ Share consumers are in a separate module.
 libraryDependencies += "@ORGANIZATION@" %% "@SHARE_MODULE_NAME@" % "@VERSION@"
 ```
 
-## Prerequisites
+## Prerequisites¯
 
-- **Share groups have to be enabled on the brokers.** The `share.version` feature turns them on, and it may be off on a new cluster: `kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1`. Renewing locks also needs a broker with [KIP-1222](https://cwiki.apache.org/confluence/display/KAFKA/KIP-1222%3A+Acquisition+lock+timeout+renewal+for+share+consumers).
+- **Share groups have to be enabled on the brokers.** The `share.version` feature turns them on, and it may be off on a new cluster.
 
-- **A new share group starts at the latest offset.** To read a topic from the beginning, set `share.auto.offset.reset` to `earliest` for the group: `kafka-configs.sh --bootstrap-server <broker> --alter --entity-type groups --entity-name share-workers --add-config share.auto.offset.reset=earliest`.
+  ```
+  kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1
+  ```
+
+  Renewing locks also needs a broker with [KIP-1222](https://cwiki.apache.org/confluence/display/KAFKA/KIP-1222%3A+Acquisition+lock+timeout+renewal+for+share+consumers).
+
+- **A new share group starts at the latest offset.** To read a topic from the beginning, set `share.auto.offset.reset` to `earliest` for the group.
+
+  ```
+  kafka-configs.sh --bootstrap-server <broker> --alter --entity-type groups --entity-name share-workers --add-config share.auto.offset.reset=earliest
+  ```
 
 The following imports are assumed throughout this page.
 
@@ -104,12 +116,12 @@ val program: IO[Unit] =
   }
 ```
 
-| `AcknowledgeType` | Effect |
-| --- | --- |
-| `Accept` | The record was processed |
-| `Release` | The record is delivered again |
-| `Reject` | The record is not delivered again |
-| `Renew` | The record's acquisition lock is extended; it needs another acknowledgement later |
+| `AcknowledgeType` | Effect                                                                            |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `Accept`          | The record was processed                                                          |
+| `Release`         | The record is delivered again                                                     |
+| `Reject`          | The record is not delivered again                                                 |
+| `Renew`           | The record's acquisition lock is extended; it needs another acknowledgement later |
 
 Delivery is at-least-once, so processing has to tolerate duplicates. We can release a failed record to try it again, or reject it if it can never succeed.
 
@@ -238,12 +250,12 @@ When to pause is up to us. A circuit breaker or a health check can set the signa
 
 ## Acknowledgement and Acquire Modes
 
-| Property | Value | Behaviour |
-| --- | --- | --- |
-| `share.acknowledgement.mode` | `explicit` (default here) | Every record needs an acknowledgement before the next poll; use `consume` |
-| | `implicit` (Java's default) | A poll is accepted once `process` returned; use `autoConsume` |
-| `share.acquire.mode` | `record_limit` (default here) | A poll returns at most `max.poll.records` records |
-| | `batch_optimized` (Java's default) | A poll may return more, to align with the broker's record batches |
+| Property                     | Value                              | Behaviour                                                                 |
+| ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------- |
+| `share.acknowledgement.mode` | `explicit` (default here)          | Every record needs an acknowledgement before the next poll; use `consume` |
+|                              | `implicit` (Java's default)        | A poll is accepted once `process` returned; use `autoConsume`             |
+| `share.acquire.mode`         | `record_limit` (default here)      | A poll returns at most `max.poll.records` records                         |
+|                              | `batch_optimized` (Java's default) | A poll may return more, to align with the broker's record batches         |
 
 ### Implicit Acknowledgement
 
