@@ -8,6 +8,11 @@
     monospace;
 }
 
+header {
+  padding-left: calc(20px + env(safe-area-inset-left));
+  padding-right: calc(45px + env(safe-area-inset-right));
+}
+
 header a.home-link {
   display: flex;
   align-items: center;
@@ -29,6 +34,26 @@ header a.home-link svg {
   }
 }
 
+#nav-icon {
+  margin: 0 0 0 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--component-color);
+  font: inherit;
+  line-height: 1.75em;
+  cursor: pointer;
+}
+
+#nav-icon:hover {
+  color: var(--component-hover);
+}
+
+#container {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
 h1,
 h2,
 h3,
@@ -48,6 +73,7 @@ main.content h1.title {
 
 main a {
   font-weight: normal;
+  text-decoration: underline;
 }
 
 main a:hover {
@@ -56,11 +82,32 @@ main a:hover {
 }
 
 #sidebar {
+  width: calc(var(--nav-width) + env(safe-area-inset-left));
+  margin-left: calc((var(--nav-width) + env(safe-area-inset-left)) * -1);
+  padding-left: env(safe-area-inset-left);
   background-color: var(--bg-color);
 }
 
+@media (min-width: 1020px) {
+  #sidebar {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1019px) {
+  #sidebar {
+    transition:
+      margin 0.25s ease-out,
+      visibility 0.25s;
+  }
+
+  #sidebar:not(.nav-open) {
+    visibility: hidden;
+  }
+}
+
 #sidebar .nav-list li a {
-  color: #717171;
+  color: #6e6e6e;
   font-size: 14px;
 }
 
@@ -80,6 +127,7 @@ main a:hover {
 }
 
 #page-nav {
+  right: calc(45px + env(safe-area-inset-right));
   background-color: transparent;
 }
 
@@ -88,7 +136,7 @@ main a:hover {
 }
 
 #page-nav .nav-list li a {
-  color: #717171;
+  color: #6e6e6e;
   font-size: 12px;
   line-height: 16px;
 }
@@ -99,7 +147,7 @@ main a:hover {
 }
 
 #page-nav .footer a {
-  color: #717171;
+  color: #6e6e6e;
   font-size: 12px;
 }
 
@@ -167,7 +215,7 @@ pre code .type-name {
 pre code .number-literal,
 pre code .boolean-literal,
 pre code .literal-value {
-  color: #008080;
+  color: #007e7e;
 }
 
 main:not(.content) {
@@ -191,8 +239,27 @@ main:not(.content) {
   }
 }
 
+#header-left h2 {
+  text-wrap: pretty;
+}
+
+@media (max-width: 699px) {
+  #header-left {
+    padding: 0 20px;
+  }
+}
+
 #header {
   --landing-subtitle-font-size: 27px;
+  padding-left: max(5px, env(safe-area-inset-left));
+  padding-right: max(5px, env(safe-area-inset-right));
+}
+
+@media (min-width: 820px) {
+  #header {
+    padding-left: max(30px, env(safe-area-inset-left));
+    padding-right: max(30px, env(safe-area-inset-right));
+  }
 }
 
 #header #header-left a.button-link {
@@ -206,22 +273,29 @@ main:not(.content) {
   text-decoration: none;
 }
 
+#header-tint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  padding-top: 20px;
+  background-color: rgb(from var(--gradient-top) r g calc(b + 1));
+  background-clip: content-box;
+  pointer-events: none;
+}
+
 @supports (animation-timeline: scroll()) {
-  #header-tint {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 20px;
-    background-color: var(--gradient-top);
-    animation: header-tint-scroll linear both;
+  body:has(#header-tint) {
+    background-image: linear-gradient(var(--bg-color), var(--bg-color));
+    animation: landing-page-background linear both;
     animation-timeline: scroll(root);
-    animation-range: 0 20px;
+    animation-range: 0 1px;
   }
 
-  @keyframes header-tint-scroll {
-    to {
-      transform: translateY(-100%);
+  @keyframes landing-page-background {
+    from {
+      background-color: var(--gradient-top);
     }
   }
 }
