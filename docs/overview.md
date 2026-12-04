@@ -32,7 +32,7 @@ libraryDependencies += "@ORGANIZATION@" %% "@SHARE_MODULE_NAME@" % "@VERSION@"
 
 Following is an incomplete list of modules maintained in separate repositories.
 
-- [fs2-kafka-vulcan](https://github.com/typelevel/fs2-kafka-vulcan) for [Avro](https://avro.apache.org) support using [Vulcan](https://typelevel.org/vulcan).
+- [fs2-kafka-vulcan](https://typelevel.org/fs2-kafka-vulcan) for [Avro](https://avro.apache.org) support using [Vulcan](https://typelevel.org/vulcan).
 - [trace4cats-kafka](https://github.com/trace4cats/trace4cats-kafka)
 
 ### Signatures
