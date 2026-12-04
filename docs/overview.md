@@ -43,9 +43,9 @@ Stable release artifacts are signed with the [`14CA 4AC4 FDB0 0D5F`](https://key
 
 Backwards binary-compatibility for the library is guaranteed between minor and patch versions.
 
-Version `@MAJOR_VERSION@.a.b` is backwards binary-compatible with `@MAJOR_VERSION@.c.d` for any `a > c` or `a = c` and `b > d`.
+Version `@MAJOR_VERSION@.a.b` is backwards binary-compatible with `@MAJOR_VERSION@.c.d` for any `a.b > c.d`.
 
-Please note binary-compatibility is not guaranteed between milestone releases.
+Note binary-compatibility is not guaranteed between milestone releases.
 
 ### Snapshot Releases
 
