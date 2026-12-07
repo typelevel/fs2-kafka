@@ -158,7 +158,7 @@ final class KafkaShareConsumerSpec extends ShareConsumerBaseKafkaSpec {
       withTopic { topic =>
         createTopic(topic)
         publish(topic, "0")
-        val settings = shareConsumerSettings
+        val settings = shareConsumerSettings.withPollTimeout(30.seconds)
         run(consumed(settings, topic)(consumer => _ => consumer.stopConsuming))
         readUntil(topic, settings, "0") shouldBe Vector("0" -> 2)
       }
@@ -180,7 +180,7 @@ final class KafkaShareConsumerSpec extends ShareConsumerBaseKafkaSpec {
       withTopic { topic =>
         createTopic(topic)
         publish(topic, "0")
-        val settings = shareConsumerSettings
+        val settings = shareConsumerSettings.withPollTimeout(30.seconds)
         val (result, (elapsed, again)) = run(
           KafkaShareConsumer
             .resource(settings)
