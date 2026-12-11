@@ -93,7 +93,9 @@ These settings are specific to the library:
 
 - `withCommitTimeout` sets how long stopping waits for the broker to confirm the last acknowledgements. Default is 15 seconds.
 
-- `withCloseTimeout`, `withMaxPollRecords` and `withPollTimeout` work as in `ConsumerSettings`. Their defaults are 20 seconds, 500 and 50 milliseconds.
+- `withPollTimeout` sets how long a poll waits for records. Default is 1 second. Shorter timeouts let Java acquire the next batch early. Its locks may then expire before it is processed, and stopping the consumer costs it a delivery attempt.
+
+- `withCloseTimeout` and `withMaxPollRecords` work as in `ConsumerSettings`. Their defaults are 20 seconds and 500.
 
 ## Consuming
 
