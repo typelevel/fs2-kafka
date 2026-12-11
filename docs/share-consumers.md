@@ -192,6 +192,18 @@ def processOrReject(
   }
 ```
 
+## Dead-Letter Queue
+
+From Kafka 4.4, share groups support dead-letter queues ([KIP-1191](https://cwiki.apache.org/confluence/x/fApJFg)). Records which are released beyond the max delivery count, or rejected by the share consumer, become eligible for the DLQ. The consumer needs no setting for it; see the [Kafka 4.4 notes](https://kafka.apache.org/44/getting-started/upgrade/) on how to enable it.
+
+Some caveats:
+
+- By default, a DLQ record only contains source record metadata, as headers. The original record data is copied only with `errors.deadletterqueue.copy.record.enable`.
+
+- The configs are not checked when set. If the DLQ topic is missing, lacks the required prefix, or is not enabled as a DLQ, no DLQ record is written.
+
+- Writing to the DLQ is best effort. A record may be missing from the DLQ if the write fails, or rarely appear there twice.
+
 ## Renewal
 
 A record has to be acknowledged before its acquisition lock expires, which is 30 seconds by default. Otherwise it is delivered again, possibly to another consumer.
