@@ -257,7 +257,10 @@ sealed abstract class ShareConsumerSettings[F[_], K, V] {
     * How long we should allow the `poll` call to block for in the Java `KafkaShareConsumer`, which
     * is also how long each poll of an idle consumer waits for records.<br><br>
     *
-    * The default value is 50 milliseconds.
+    * Shorter timeouts let Java acquire the next batch early. Its locks may then expire before it is
+    * processed, and stopping the consumer costs it a delivery attempt.<br><br>
+    *
+    * The default value is 1 second.
     */
   def pollTimeout: FiniteDuration
 
@@ -525,7 +528,7 @@ object ShareConsumerSettings {
       valueDeserializer = valueDeserializer,
       properties = Map.empty,
       closeTimeout = 20.seconds,
-      pollTimeout = 50.millis,
+      pollTimeout = 1.second,
       commitTimeout = 15.seconds,
       autoRenewal = false,
       renewalMargin = 5.seconds,

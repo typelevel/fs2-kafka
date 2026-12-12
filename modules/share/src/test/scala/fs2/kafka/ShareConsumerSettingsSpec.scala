@@ -119,8 +119,8 @@ final class ShareConsumerSettingsSpec extends BaseSpec {
     }
 
     it("should provide withPollTimeout") {
-      settings.pollTimeout shouldBe 50.millis
-      settings.withPollTimeout(1.second).pollTimeout shouldBe 1.second
+      settings.pollTimeout shouldBe 1.second
+      settings.withPollTimeout(50.millis).pollTimeout shouldBe 50.millis
       intercept[IllegalArgumentException](settings.withPollTimeout(Duration.Zero))
     }
 
@@ -194,7 +194,7 @@ final class ShareConsumerSettingsSpec extends BaseSpec {
 
     it("should have a Show instance and matching toString") {
       assert {
-        settings.show == "ShareConsumerSettings(closeTimeout = 20 seconds, pollTimeout = 50 milliseconds, commitTimeout = 15 seconds, autoRenewal = false, renewalMargin = 5 seconds, maxProcessingTime = None, failureAcknowledgement = Release, maxAcknowledgementDelay = Some(1 second), pauseWhen = None)" &&
+        settings.show == "ShareConsumerSettings(closeTimeout = 20 seconds, pollTimeout = 1 second, commitTimeout = 15 seconds, autoRenewal = false, renewalMargin = 5 seconds, maxProcessingTime = None, failureAcknowledgement = Release, maxAcknowledgementDelay = Some(1 second), pauseWhen = None)" &&
         settings.show == settings.toString
       }
     }
